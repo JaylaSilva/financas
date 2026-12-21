@@ -230,7 +230,7 @@ alert(){return`<section class="card"><div class="row"><h2>Central de alertas</h2
 rece(){return listPage('receita')},desp(){return listPage('despesa')},
 lanc(){return listPage('')+`<section class="card"><h2>Histórico de alterações</h2>${tbl(['Quando','Quem','Ação','Registro'],S.log.slice(0,15).map(x=>[x.em,esc(x.quem),x.acao,esc(x.reg)]),'As alterações feitas nos testes aparecem aqui.')}</section>`},
 parc(){const ks=series(6,today().slice(0,7));
-  return`<div class="row">${ed(btn('newparc','Nova compra parcelada','','p'))}</div><section class="card"><h2>Parcelamentos</h2>${tbl(['Compra','Progresso','','Parcela','Falta pagar',''],S.parc.map(p=>{const x=S.lanc.filter(l=>l.parcId===p.id).sort((a,b)=>a.pn-b.pn),pg=x.filter(l=>l.pago).length,prox=x.find(l=>!l.pago);return[esc(p.desc),meter(pg,x.length),pg+'/'+x.length,prox?BRL(prox.valor):'—',BRL(sum(x.filter(l=>!l.pago),l=>l.valor)),ed((prox?btn('antecipa','Antecipar última',p.id):'')+' '+btn('delparc','Excluir',p.id,'s d'))]}))}</section>
+  return`<div class="row">${ed(btn('newparc','Nova compra parcelada','','p'))}</div><section class="card"><h2>Parcelamentos</h2>${tbl(['Compra','Progresso','','Parcela','Falta pagar',''],S.parc.map(p=>{const x=S.lanc.filter(l=>l.parcId===p.id).sort((a,b)=>a.pn-b.pn),pg=x.filter(l=>l.pago).length,prox=x.find(l=>!l.pago);return[esc(p.desc),meter(pg,x.length),pg+'/'+x.length,prox?BRL(prox.valor):'—',BRL(sum(x.filter(l=>!l.pago),l=>l.valor)),ed(btn('editparc','Editar',p.id,'s p')+' '+(prox?btn('antecipa','Antecipar última',p.id):'')+' '+btn('delparc','Excluir',p.id,'s d'))]}))}</section>
   <section class="card"><h2>Total comprometido em parcelas</h2>${tbl(['Mês','Valor'],ks.map(k=>[ymName(k),BRL(sum(S.lanc.filter(l=>l.parcId&&l.venc.slice(0,7)===k),l=>l.valor))]))}</section>`},
 cart(){return`<div class="row">${isAdm()?btn('newcard','Novo cartão','','p'):''}${ed(btn('compra','Lançar compra no cartão'))}</div>`+S.cards.map(c=>{const x=period('despesa').filter(l=>l.cartao===c.id),ab=sum(S.lanc.filter(l=>l.cartao===c.id&&!l.pago),l=>l.valor);
   return`<section class="card"><div class="row"><h2>${esc(c.nome)}</h2><span class="sp"></span>${isAdm()?btn('editcard','Editar',c.id):''}${x.some(l=>!l.pago)?ed(btn('fatura','Pagar fatura',c.id,'s p')):''}</div><p class="mut">Fecha dia ${c.fecha} · vence dia ${c.vence} · limite ${BRL(c.limite)} · em uso ${BRL(ab)} · disponível ${BRL(c.limite-ab)}</p>${meter(ab,c.limite)}<h3 style="margin-top:12px">Fatura de ${perName()}: ${BRL(sum(x,l=>l.valor))}</h3>${tbl(['Compra em','Descrição','Categoria','Valor','Situação',''],x.map(l=>[br(l.compra||l.venc),esc(l.desc)+(l.pt?` ${l.pn}/${l.pt}`:''),esc(catN(l.cat)),BRL(l.valor),stTag(l),btn('open','Abrir',l.id)]),'Sem compras nesta fatura.')}</section>`}).join('')},
@@ -315,7 +315,7 @@ function parseStatement(t){const out=[];if(/<STMTTRN>/i.test(t)){for(const b of 
 function showImport(t){imp=parseStatement(t);render();if(!imp.length)toast('Nenhuma linha reconhecida no arquivo.')}
 /* ---------- ações ---------- */
 const find=id=>S.lanc.find(l=>l.id===id);
-const WRITE=['baixa','estorno','dellanc','new','newparc','antecipa','delparc','compra','fatura','limite','newmeta','editmeta','del','gravar','exemplo','newcat','editcat','delcat','undel'];
+const WRITE=['baixa','estorno','dellanc','new','newparc','antecipa','editparc','delparc','compra','fatura','limite','newmeta','editmeta','del','gravar','exemplo','newcat','editcat','delcat','undel'];
 const ADMIN=['antec','newcard','editcard','restore','purge'];
 const ACT={
  close:closeM,
@@ -330,6 +330,24 @@ const ACT={
  stoprec:id=>{if(!canEdit())return;const r=S.rec.find(r=>r.id===id),k=today().slice(0,7);r.ativa=false;S.lanc=S.lanc.filter(l=>!(l.recId===id&&!l.pago&&(l.ref||l.venc.slice(0,7))>k));closeM();commit('Encerrou conta fixa',r.desc)},
  newparc:()=>parcForm(null),compra:()=>parcForm(''),
  antecipa:id=>{const x=S.lanc.filter(l=>l.parcId===id&&!l.pago).sort((a,b)=>b.pn-a.pn)[0];baixaForm(x.id)},
+ editparc:id=>{const p=S.parc.find(p=>p.id===id);if(!p)return;
+  const x=S.lanc.filter(l=>l.parcId===id).sort((a,b)=>a.pn-b.pn),pagas=x.filter(l=>l.pago),abertas=x.filter(l=>!l.pago),ref=abertas[0]||x[x.length-1];
+  form('Editar parcelamento',[['desc','Descrição','text',p.desc,req],['total','Valor total (R$)','text',String(p.total).replace('.',','),req+' inputmode="decimal"'],['n','Número de parcelas','number',x.length,`min="${Math.max(pagas.length,1)}" max="72" required`],['dia','Dia do vencimento das parcelas em aberto','number',ref?+ref.venc.slice(8):1,'min="1" max="31" required'],['cat','Categoria','select',ref?ref.cat:'',catOpts('despesa')]],d=>{
+    const total=num(d.total),n=+d.n,dia=+d.dia;if(!(total>0))return'Informe o valor total.';if(!(n>=1&&n<=72))return'Informe de 1 a 72 parcelas.';
+    if(n<pagas.length)return`Já há ${pagas.length} parcela(s) paga(s); o número de parcelas não pode ser menor.`;
+    const k=n-pagas.length,rest=cent(total)-pagas.reduce((s,l)=>s+cent(l.valorPago||l.valor),0);
+    if(k===0&&rest!==0)return'Com todas as parcelas pagas, o valor total tem de ser igual ao já pago.';
+    if(k>0&&rest<=0)return'O valor total é menor ou igual ao que já foi pago.';
+    const q=k?Math.floor(rest/k):0,hoje=today(),keep=abertas.slice(0,k);
+    abertas.slice(k).forEach(trash);
+    let last=(pagas[pagas.length-1]||ref).venc.slice(0,7);
+    keep.forEach(l=>{last=l.venc.slice(0,7)});
+    while(keep.length<k){last=ymAdd(last,1);keep.push(entry({desc:d.desc,valor:0,venc:dayIn(last,dia),cat:d.cat,resp:'u1',cartao:ref.cartao||'',compra:ref.compra||'',parcId:id}));S.lanc.push(keep[keep.length-1])}
+    keep.forEach((l,i)=>Object.assign(l,{valor:(i===k-1?rest-q*(k-1):q)/100,venc:dayIn(l.venc.slice(0,7),dia),alt:hoje,v:(l.v||1)+1}));
+    x.filter(l=>l.pago).forEach(l=>Object.assign(l,{desc:d.desc,cat:d.cat}));
+    [...pagas,...keep].forEach((l,i)=>Object.assign(l,{pn:i+1,pt:n,desc:d.desc,cat:d.cat}));
+    Object.assign(p,{desc:d.desc,total,n});
+    done('Editou parcelamento',d.desc)})},
  delparc:id=>{const p=S.parc.find(p=>p.id===id);ask(`Excluir “${esc(p.desc)}”? As parcelas em aberto vão para a lixeira.`,'Excluir',()=>{S.lanc.filter(l=>l.parcId===id&&!l.pago).forEach(trash);S.parc=S.parc.filter(x=>x.id!==id);commit('Excluiu parcelamento',p.desc)})},
  fatura:id=>{const x=period('despesa').filter(l=>l.cartao===id&&!l.pago);ask(`Pagar ${x.length} compra(s), total ${BRL(sum(x,l=>l.valor))}, com data de hoje?`,'Pagar fatura',()=>{period('despesa').filter(l=>l.cartao===id&&!l.pago).forEach(l=>{l.pago=today();l.valorPago=l.valor;l.v++});commit('Pagou fatura',cardN(id))})},
  newcard:()=>ACT.editcard(),
