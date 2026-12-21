@@ -144,9 +144,11 @@ function makeParc({desc,total,n,venc,cat,resp,cartao='',compra=''}){
 function gen(k){let n=0;for(const r of S.rec){if(!r.ativa||k<r.inicio||(r.fim&&k>r.fim)||r.skip.includes(k))continue;
   if(S.lanc.some(l=>l.recId===r.id&&(l.ref||l.venc.slice(0,7))===k)||S.trash.some(t=>t.item.recId===r.id&&(t.item.ref||t.item.venc.slice(0,7))===k))continue;
   S.lanc.push(entry({id:r.id+'_'+k,tipo:r.tipo,desc:r.desc,valor:r.valor,venc:dayIn(k,r.dia),cat:r.cat,resp:r.resp,recId:r.id,ref:k,por:'Recorrência'}));n++}return n}
-const save=()=>{clearTimeout(saveT);saveT=setTimeout(push,500)};
-async function push(){if(!SES||!S)return;clearTimeout(saveT);const{error}=await sb.from('app_state').upsert({user_id:SES.user.id,data:S});if(error)toast('Não consegui salvar: '+error.message)}
-document.addEventListener('visibilitychange',()=>{if(document.hidden)push()});
+const save=()=>{dirty=true;clearTimeout(saveT);saveT=setTimeout(push,400)};
+async function push(){if(!SES||!S)return;clearTimeout(saveT);const{error}=await sb.from('app_state').upsert({user_id:SES.user.id,data:S});if(error)toast('Não consegui salvar: '+error.message);else dirty=false}
+let dirty=false;
+function flush(){if(!dirty||!SES||!S)return;try{fetch(SB_URL+'/rest/v1/app_state?on_conflict=user_id',{method:'POST',keepalive:true,headers:{apikey:SB_KEY,Authorization:'Bearer '+SES.access_token,'Content-Type':'application/json',Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({user_id:SES.user.id,data:S})})}catch(e){}}
+addEventListener('pagehide',flush);document.addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
 async function enter(session){
   SES=session;const{data,error}=await sb.from('app_state').select('data').eq('user_id',session.user.id).maybeSingle();
   if(error){S=null;SES=null;authView='login';render();const e=$('#err');if(e)e.textContent='Erro ao carregar seus dados: '+error.message;return}
@@ -367,7 +369,7 @@ function authScreen(){const head='<div><div class="brand">Jayla Silva - Finança
   if(authView==='rec')return`<div class="login">${head}<form id="rf" class="card"><h2>Recuperar senha</h2><input type="email" id="remail" placeholder="E-mail" required aria-label="E-mail"><p class="mut">Enviamos um link para criar uma nova senha.</p><p class="bad" id="err"></p><button class="btn p">Enviar link</button>${btn('auth','Voltar','login','')}</form></div>`;
   if(authView==='new')return`<div class="login">${head}<form id="nf" class="card"><h2>Criar conta</h2><input type="email" id="nemail" placeholder="E-mail" required autocomplete="username" aria-label="E-mail"><input type="password" id="nsenha" placeholder="Senha (mín. 6)" minlength="6" required autocomplete="new-password" aria-label="Senha"><p class="bad" id="err"></p><button class="btn p">Criar conta</button>${gb}${btn('auth','Já tenho conta','login','')}</form></div>`;
   return`<div class="login">${head}<form id="lf" class="card"><h2>Entrar</h2><input type="email" id="email" placeholder="E-mail" required autocomplete="username" aria-label="E-mail"><input type="password" id="senha" placeholder="Senha" required autocomplete="current-password" aria-label="Senha"><p class="bad" id="err"></p><button class="btn p">Entrar</button>${gb}<div class="row">${btn('auth','Esqueci a senha','rec','')}${btn('auth','Criar conta','new','')}</div></form></div>`}
-function logout(){U=null;S=null;SES=null;if(sb)sb.auth.signOut().catch(()=>{});closeM();page='dash';authView='login';render()}
+function logout(){if(dirty)push();U=null;S=null;SES=null;if(sb)sb.auth.signOut().catch(()=>{});closeM();page='dash';authView='login';render()}
 
 const ICO={dash:'M3 3h8v8H3zM13 3h8v5h-8zM13 12h8v9h-8zM3 15h8v6H3z',prev:'M3 17l6-6 4 4 8-8M15 7h6v6',alert:'M6 9a6 6 0 0112 0c0 6 2 7 2 7H4s2-1 2-7M10 20h4',rece:'M12 20V6M6 11l6-6 6 6',desp:'M12 4v14M6 13l6 6 6-6',lanc:'M8 6h12M8 12h12M8 18h12M4 6h0M4 12h0M4 18h0',parc:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',cart:'M3 6h18v12H3zM3 10h18',orc:'M12 3a9 9 0 109 9h-9zM15 3a9 9 0 016 6h-6z',rela:'M6 3h9l4 4v14H6zM9 12h7M9 16h7',impo:'M12 3v12M7 10l5 5 5-5M4 21h16',catg:'M3 3h8l10 10-8 8L3 11zM7.5 7.5h0',pess:'M9 11a4 4 0 100-8 4 4 0 000 8M2 21a7 7 0 0114 0M16 4a4 4 0 010 7M22 21a7 7 0 00-5-6.7'};
 const MENU=[['Visão geral',[['dash','Dashboard'],['prev','Previsão'],['alert','Alertas']]],['Financeiro',[['rece','Receitas'],['desp','Despesas'],['lanc','Lançamentos'],['parc','Parcelamentos'],['cart','Cartões'],['orc','Orçamento e metas']]],['Gestão',[['rela','Relatórios'],['impo','Importação'],['catg','Categorias'],['pess','Conta e lixeira']]]];
@@ -401,6 +403,7 @@ function start(){closeM();const id=U.id;U=S.users.find(u=>u.id===id)||null;
   if(!sb)return render();
   sb.auth.onAuthStateChange((ev,ses)=>{
     if(ev==='PASSWORD_RECOVERY')recov=true;
+    if(ev==='TOKEN_REFRESHED'&&ses&&SES)SES=ses;
     if(ev==='SIGNED_OUT'&&U){U=null;S=null;SES=null;render()}
     if((ev==='SIGNED_IN'||ev==='INITIAL_SESSION'||ev==='PASSWORD_RECOVERY')&&ses&&!(SES&&SES.user.id===ses.user.id))setTimeout(()=>enter(ses),0)});
   render()})();
