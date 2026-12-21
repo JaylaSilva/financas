@@ -170,7 +170,7 @@ const antec=l=>l.alerta===''||l.alerta==null?S.cfg.antec:+l.alerta;
 function status(l){if(l.pago)return'pago';const d=diff(l.venc,today());return d<0?'atrasado':d===0?'hoje':d<=antec(l)?'vencer':'pendente'}
 const STN={pago:'Pago',atrasado:'Atrasado',hoje:'Vence hoje',vencer:'A vencer',pendente:'Pendente'};
 const stTag=l=>{const s=status(l);return`<span class="tag t-${s}">${s==='pago'&&l.tipo==='receita'?'Recebido':STN[s]}</span>`};
-const alerts=()=>S.lanc.filter(l=>l.tipo==='despesa'&&['atrasado','hoje','vencer'].includes(status(l))).sort((a,b)=>a.venc.localeCompare(b.venc));
+const alerts=()=>S.lanc.filter(l=>l.tipo==='despesa'&&['hoje','vencer'].includes(status(l))).sort((a,b)=>a.venc.localeCompare(b.venc));
 const inPeriod=l=>range?l.venc>=range[0]&&l.venc<=range[1]:l.venc.slice(0,7)===ym;
 const period=t=>S.lanc.filter(l=>inPeriod(l)&&(!t||l.tipo===t)).sort((a,b)=>a.venc.localeCompare(b.venc));
 const perName=()=>range?br(range[0])+' a '+br(range[1]):ymName(ym);
@@ -204,7 +204,7 @@ const btn=(act,txt,arg='',cls='s')=>`<button type="button" class="btn ${cls}" da
 const ed=h=>canEdit()?h:'';
 
 /* ---------- telas ---------- */
-function alertList(a){return a.length?a.map(l=>{const s=status(l),d=diff(l.venc,today());return`<div class="al ${s}"><div><b>${esc(l.desc)}</b> · ${BRL(l.valor)}<br><span class="mut">${br(l.venc)} · ${d<0?-d+' dia(s) em atraso':d===0?'vence hoje':'faltam '+d+' dia(s)'}</span></div><span class="sp"></span>${ed(btn('baixa','Dar baixa',l.id))}${btn('open','Abrir',l.id)}${btn('zap','Copiar p/ WhatsApp',l.id)}</div>`}).join(''):'<p class="mut">Nenhuma conta vencendo ou atrasada.</p>'}
+function alertList(a){return a.length?a.map(l=>{const s=status(l),d=diff(l.venc,today());return`<div class="al ${s}"><div><b>${esc(l.desc)}</b> · ${BRL(l.valor)}<br><span class="mut">${br(l.venc)} · ${d<0?-d+' dia(s) em atraso':d===0?'vence hoje':'faltam '+d+' dia(s)'}</span></div><span class="sp"></span>${ed(btn('baixa','Dar baixa',l.id))}${btn('open','Abrir',l.id)}${btn('zap','Copiar p/ WhatsApp',l.id)}</div>`}).join(''):'<p class="mut">Nenhuma conta vencendo dentro do prazo do aviso.</p>'}
 function catRows(a){const d=a.filter(l=>l.tipo==='despesa');return S.cats.filter(c=>c.tipo==='despesa').map(c=>({c,v:sum(d.filter(l=>l.cat===c.id),l=>l.valor)})).filter(x=>x.v||x.c.limite).sort((a,b)=>b.v-a.v)}
 const series=(n,from)=>Array.from({length:n},(_,i)=>ymAdd(from,i));
 const monthT=k=>totals(S.lanc.filter(l=>l.venc.slice(0,7)===k));
