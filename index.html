@@ -332,18 +332,16 @@ const ACT={
  antecipa:id=>{const x=S.lanc.filter(l=>l.parcId===id&&!l.pago).sort((a,b)=>b.pn-a.pn)[0];baixaForm(x.id)},
  editparc:id=>{const p=S.parc.find(p=>p.id===id);if(!p)return;
   const x=S.lanc.filter(l=>l.parcId===id).sort((a,b)=>a.pn-b.pn),pagas=x.filter(l=>l.pago),abertas=x.filter(l=>!l.pago),ref=abertas[0]||x[x.length-1];
-  form('Editar parcelamento',[['desc','Descrição','text',p.desc,req],['total','Valor total (R$)','text',String(p.total).replace('.',','),req+' inputmode="decimal"'],['n','Número de parcelas','number',x.length,`min="${Math.max(pagas.length,1)}" max="72" required`],['dia','Dia do vencimento das parcelas em aberto','number',ref?+ref.venc.slice(8):1,'min="1" max="31" required'],['cat','Categoria','select',ref?ref.cat:'',catOpts('despesa')]],d=>{
-    const total=num(d.total),n=+d.n,dia=+d.dia;if(!(total>0))return'Informe o valor total.';if(!(n>=1&&n<=72))return'Informe de 1 a 72 parcelas.';
+  form('Editar parcelamento',[['desc','Descrição','text',p.desc,req],['total','Valor total (R$)','text',String(p.total).replace('.',','),req+' inputmode="decimal"'],['n','Número de parcelas','number',x.length,`min="${Math.max(pagas.length,1)}" max="72" required`],['prox',abertas.length?`Vencimento da próxima parcela (${abertas[0].pn}/${x.length}) — as seguintes seguem mês a mês`:'Vencimento da última parcela','date',ref?ref.venc:today(),req],['cat','Categoria','select',ref?ref.cat:'',catOpts('despesa')]],d=>{
+    const total=num(d.total),n=+d.n,base=d.prox;if(!(total>0))return'Informe o valor total.';if(!(n>=1&&n<=72))return'Informe de 1 a 72 parcelas.';
     if(n<pagas.length)return`Já há ${pagas.length} parcela(s) paga(s); o número de parcelas não pode ser menor.`;
     const k=n-pagas.length,rest=cent(total)-pagas.reduce((s,l)=>s+cent(l.valorPago||l.valor),0);
     if(k===0&&rest!==0)return'Com todas as parcelas pagas, o valor total tem de ser igual ao já pago.';
     if(k>0&&rest<=0)return'O valor total é menor ou igual ao que já foi pago.';
     const q=k?Math.floor(rest/k):0,hoje=today(),keep=abertas.slice(0,k);
     abertas.slice(k).forEach(trash);
-    let last=(pagas[pagas.length-1]||ref).venc.slice(0,7);
-    keep.forEach(l=>{last=l.venc.slice(0,7)});
-    while(keep.length<k){last=ymAdd(last,1);keep.push(entry({desc:d.desc,valor:0,venc:dayIn(last,dia),cat:d.cat,resp:'u1',cartao:ref.cartao||'',compra:ref.compra||'',parcId:id}));S.lanc.push(keep[keep.length-1])}
-    keep.forEach((l,i)=>Object.assign(l,{valor:(i===k-1?rest-q*(k-1):q)/100,venc:dayIn(l.venc.slice(0,7),dia),alt:hoje,v:(l.v||1)+1}));
+    while(keep.length<k){keep.push(entry({desc:d.desc,valor:0,venc:base,cat:d.cat,resp:'u1',cartao:ref.cartao||'',compra:ref.compra||'',parcId:id}));S.lanc.push(keep[keep.length-1])}
+    keep.forEach((l,i)=>Object.assign(l,{valor:(i===k-1?rest-q*(k-1):q)/100,venc:dayIn(ymAdd(base.slice(0,7),i),+base.slice(8)),alt:hoje,v:(l.v||1)+1}));
     x.filter(l=>l.pago).forEach(l=>Object.assign(l,{desc:d.desc,cat:d.cat}));
     [...pagas,...keep].forEach((l,i)=>Object.assign(l,{pn:i+1,pt:n,desc:d.desc,cat:d.cat}));
     Object.assign(p,{desc:d.desc,total,n});
