@@ -247,7 +247,7 @@ pess(){return`  <section class="card"><h2>Minha conta</h2><p class="mut">Acesso 
 let sim=null;
 function listPage(tipo){let a=period(tipo);const f=flt;a=a.filter(l=>(!f.q||l.desc.toLowerCase().includes(f.q.toLowerCase()))&&(!f.cat||l.cat===f.cat)&&(!f.resp||l.resp===f.resp)&&(!f.st||status(l)===f.st));
   const opt=(v,list,sel)=>`<option value="">${v}</option>`+list.map(([k,n])=>`<option value="${k}" ${k===sel?'selected':''}>${esc(n)}</option>`).join('');
-  return`<div class="row">${ed(tipo?btn('new','Nova '+tipo,tipo,'p'):btn('new','Nova despesa','despesa','p')+btn('new','Nova receita','receita','p'))}${tipo?btn('recs','Contas fixas',tipo):''}</div>
+  return`<div class="row">${ed(tipo?btn('new','Nova '+tipo,tipo,'p'):btn('new','Nova despesa','despesa','p')+btn('new','Nova receita','receita','p'))}${tipo?btn('recs','Contas fixas',tipo)+ed(btn('newcat','Nova categoria',tipo)):''}</div>
   <section class="card"><div class="row"><input id="q" placeholder="Buscar descrição" value="${esc(f.q)}" aria-label="Buscar"><select data-f="cat" aria-label="Categoria">${opt('Todas as categorias',S.cats.filter(c=>!tipo||c.tipo===tipo).map(c=>[c.id,c.nome]),f.cat)}</select><select data-f="st" aria-label="Situação">${opt('Todas as situações',Object.entries(STN),f.st)}</select></div>
   <p class="mut" style="margin:10px 0">${a.length} lançamento(s) · total ${BRL(tipo?sum(a,l=>l.valor):totals(a).sp)}</p>
   ${tbl(['Vencimento','Descrição','Categoria','Valor','Situação',''],a.map(l=>[br(l.venc),esc(l.desc)+(l.pt?` <span class="tag">${l.pn}/${l.pt}</span>`:'')+(l.recId?' <span class="tag">fixa</span>':'')+(l.anexo?' <span class="tag">anexo</span>':''),esc(catN(l.cat)),`<div class="n ${l.tipo==='receita'?'ok':''}">${BRL(l.valor)}</div>`,stTag(l),`<div class="row" style="flex-wrap:nowrap">${ed(l.pago?btn('estorno','Desfazer',l.id):btn('baixa','Baixar',l.id,'s p'))}${btn('open','Abrir',l.id)}${ed(btn('dellanc','Excluir',l.id,'s d'))}</div>`]),'Nenhum lançamento com esses filtros neste período.')}</section>`}
@@ -271,8 +271,14 @@ const zapText=l=>`Lembrete: ${l.desc} de ${BRL(l.valor)} vence em ${br(l.venc)}.
 function modal(h){$('#modal').innerHTML=`<div class="ov"><div class="md" role="dialog" aria-modal="true">${h}</div></div>`}
 const closeM=()=>$('#modal').innerHTML='';
 function form(title,fields,onOk,extra=''){
-  modal(`<h2>${title}</h2><form id="f" class="form">${fields.map(([n,l,t='text',v='',o])=>`<label class="${t==='file'?'full':''}">${l}${t==='select'?`<select name="${n}" id="f_${n}">${o.map(([k,x])=>`<option value="${esc(k)}" ${String(k)===String(v)?'selected':''}>${esc(x)}</option>`).join('')}</select>`:`<input name="${n}" id="f_${n}" type="${t}" value="${t==='file'?'':esc(v)}" ${o||''}>`}</label>`).join('')}${extra}<p class="full bad" id="ferr"></p><div class="row full"><button class="btn p">Salvar</button><button type="button" class="btn" data-a="close">Cancelar</button></div></form>`);
-  $('#f').onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));const err=await onOk(d);if(err)$('#ferr').textContent=err;}}
+  modal(`<h2>${title}</h2><form id="f" class="form">${fields.map(([n,l,t='text',v='',o])=>`<label class="${t==='file'?'full':''}">${l}${t==='select'?`<select name="${n}" id="f_${n}">${o.map(([k,x])=>`<option value="${esc(k)}" ${String(k)===String(v)?'selected':''}>${esc(x)}</option>`).join('')}${n==='cat'?'<option value="__new">＋ Nova categoria…</option>':''}</select>${n==='cat'?'<input name="catnew" id="f_catnew" type="text" placeholder="Nome da nova categoria" maxlength="40" style="display:none;margin-top:6px" aria-label="Nome da nova categoria">':''}`:`<input name="${n}" id="f_${n}" type="${t}" value="${t==='file'?'':esc(v)}" ${o||''}>`}</label>`).join('')}${extra}<p class="full bad" id="ferr"></p><div class="row full"><button class="btn p">Salvar</button><button type="button" class="btn" data-a="close">Cancelar</button></div></form>`);
+  const cs=$('#f_cat');if(cs)cs.onchange=()=>{const n=$('#f_catnew');n.style.display=cs.value==='__new'?'block':'none';if(cs.value==='__new')n.focus()};
+  $('#f').onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
+    if(d.cat==='__new'){const nome=(d.catnew||'').trim();if(!nome)return $('#ferr').textContent='Digite o nome da nova categoria.';
+      const first=fields.find(f=>f[0]==='cat'),tp=(S.cats.find(c=>c.id===first[4][0]?.[0])||{}).tipo||(/receita/i.test(title)?'receita':'despesa');
+      const ex=S.cats.find(c=>c.tipo===tp&&c.nome.toLowerCase()===nome.toLowerCase());
+      if(ex)d.cat=ex.id;else{const c={id:uid(),nome,tipo:tp,limite:0};S.cats.push(c);d.cat=c.id}}
+    const err=await onOk(d);if(err)$('#ferr').textContent=err;}}
 function ask(text,label,fn){modal(`<h2>Confirmar</h2><p>${text}</p><div class="row" style="margin-top:14px"><button type="button" class="btn p" id="yes">${label}</button><button type="button" class="btn" data-a="close">Cancelar</button></div>`);$('#yes').onclick=()=>{closeM();fn()}}
 const done=(a,r)=>{closeM();commit(a,r)};
 const catOpts=t=>S.cats.filter(c=>c.tipo===t).map(c=>[c.id,c.nome]);
