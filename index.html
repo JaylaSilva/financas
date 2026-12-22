@@ -154,7 +154,7 @@ async function enter(session){
   if(error){S=null;SES=null;authView='login';render();const e=$('#err');if(e)e.textContent='Erro ao carregar seus dados: '+error.message;return}
   S=(data&&data.data&&data.data.lanc)?data.data:newState();
   for(const k of['lanc','rec','parc','cards','cats','metas','log','trash'])if(!Array.isArray(S[k]))S[k]=[];if(!S.cfg)S.cfg={antec:2};
-  S.users=[{id:'u1',nome:'Jayla Silva',email:session.user.email,perfil:'admin',ativo:true,sv:1}];
+  const md=session.user.user_metadata||{};S.users=[{id:'u1',nome:md.full_name||md.name||(session.user.email||'').split('@')[0]||'Você',email:session.user.email,perfil:'admin',ativo:true,sv:1}];
   S.lanc.forEach(l=>l.resp='u1');S.rec.forEach(x=>x.resp='u1');
   SV=1;U={...S.users[0]};start();
   if(recov){recov=false;ACT.pwd()}
@@ -241,7 +241,7 @@ impo(){return`<section class="card"><h2>Extrato em OFX ou CSV</h2><p class="mut"
   ${imp.length?`<section class="card"><h2>Conferir antes de gravar</h2>${tbl(['Importar','Data','Descrição','Tipo','Valor','Categoria',''],imp.map((x,i)=>[`<input type="checkbox" data-imp="${i}" ${x.on?'checked':''} aria-label="Importar">`,br(x.venc),esc(x.desc),x.tipo,BRL(x.valor),`<select data-impc="${i}" aria-label="Categoria">${S.cats.filter(c=>c.tipo===x.tipo).map(c=>`<option value="${c.id}" ${c.id===x.cat?'selected':''}>${esc(c.nome)}</option>`).join('')}</select>`,x.dup?'<span class="tag t-vencer">parece repetido</span>':'']))}<div class="row" style="margin-top:10px">${btn('gravar','Gravar selecionados','','p')}${btn('impx','Descartar')}</div></section>`:''}
   <section class="card"><h2>Backup dos dados</h2><p class="mut">Exporte um backup para guardar uma cópia. Para restaurar, cole o conteúdo do backup abaixo.</p><textarea id="json" rows="4" style="width:100%" aria-label="JSON do backup"></textarea><div class="row">${isAdm()?btn('exp','Exportar backup','json','p')+btn('restore','Restaurar backup'):'<span class="mut">Só o administrador restaura dados.</span>'}</div></section>`},
 catg(){return`<div class="grid two">${['despesa','receita'].map(t=>`<section class="card"><div class="row"><h2>Categorias de ${t}</h2><span class="sp"></span>${ed(btn('newcat','Nova',t,'s p'))}</div>${tbl(['Nome','Em uso',''],S.cats.filter(c=>c.tipo===t).map(c=>[esc(c.nome),S.lanc.filter(l=>l.cat===c.id).length,ed(btn('editcat','Renomear',c.id)+' '+btn('delcat','Excluir',c.id,'s d'))]))}</section>`).join('')}</div>`},
-pess(){return`  <section class="card"><h2>Minha conta</h2><p class="mut">Acesso exclusivo de Jayla Silva.</p><div class="row">${btn('pwd','Trocar minha senha')}${btn('allout','Encerrar sessão em todos os aparelhos')}</div></section>
+pess(){return`  <section class="card"><h2>Minha conta</h2><p class="mut">Conectado como <b>${esc(U.nome)}</b> · ${esc(U.email)}. Os dados desta conta são só seus.</p><div class="row">${btn('pwd','Trocar minha senha')}${btn('allout','Encerrar sessão em todos os aparelhos')}</div></section>
   <section class="card"><h2>Lixeira</h2><p class="mut">Itens excluídos ficam 30 dias.</p>${tbl(['Excluído em','Por','Item','Valor',''],S.trash.map(t=>[br(t.em),esc(t.quem),esc(t.item.desc),BRL(t.item.valor),ed(btn('undel','Restaurar',t.item.id))+' '+(isAdm()?btn('purge','Apagar de vez',t.item.id,'s d'):'')]),'Lixeira vazia.')}</section>`}
 };
 let sim=null;
@@ -381,7 +381,7 @@ const ACT={
  range:()=>form('Período personalizado',[['a','De','date',dayIn(ym,1),req],['b','Até','date',dayIn(ym,31),req]],d=>{if(d.a>d.b)return'A data inicial vem depois da final.';range=[d.a,d.b];closeM();render()}),
  mes:()=>{range=null;render()},
  auth:v=>{authView=v;render()},
- google:async()=>{const{error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname}});if(error){const e=$('#err');if(e)e.textContent=error.message}}
+ google:async()=>{const{error}=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:location.origin+location.pathname,queryParams:{prompt:'select_account'}}});if(error){const e=$('#err');if(e)e.textContent=error.message}}
 };
 function month(){range=null;if(ym<=ymAdd(today().slice(0,7),12)&&gen(ym))save();render()}
 
