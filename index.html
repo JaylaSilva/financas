@@ -172,7 +172,7 @@ async function enter(session){
   for(const k of['lanc','rec','parc','cards','cats','metas','log','trash'])if(!Array.isArray(S[k]))S[k]=[];if(!S.cfg)S.cfg={antec:2};
   const md=session.user.user_metadata||{};S.users=[{id:'u1',nome:md.full_name||md.name||(session.user.email||'').split('@')[0]||'Você',email:session.user.email,perfil:'admin',ativo:true,sv:1}];
   S.lanc.forEach(l=>l.resp='u1');S.rec.forEach(x=>x.resp='u1');
-  SV=1;U={...S.users[0]};start();
+  SV=1;U={...S.users[0]};document.title=U.nome+' - Controle Financeiro';start();
   if(recov){recov=false;ACT.pwd()}
 }
 function log(acao,reg){S.log.unshift({em:new Date().toLocaleString('pt-BR'),quem:U?U.nome:'—',acao,reg});S.log.length=Math.min(S.log.length,300)}
@@ -419,7 +419,7 @@ function authScreen(){
   if(authView==='rec')return W(`<form id="rf" class="card"><h2>Recuperar senha</h2><input type="email" id="remail" placeholder="E-mail" required aria-label="E-mail"><p class="mut">Enviamos um link para criar uma nova senha.</p><p class="bad" id="err"></p><button class="btn p">Enviar link</button>${btn('auth','Voltar','login','')}</form>`);
   if(authView==='new')return W(`<form id="nf" class="card"><h2>Criar conta</h2><input type="email" id="nemail" placeholder="E-mail" required autocomplete="username" aria-label="E-mail"><input type="password" id="nsenha" placeholder="Senha (mín. 6)" minlength="6" required autocomplete="new-password" aria-label="Senha"><p class="bad" id="err"></p><button class="btn p">Criar conta</button>${gb}${btn('auth','Já tenho conta','login','')}</form>`);
   return W(`<form id="lf" class="card"><h2>Entrar</h2><input type="email" id="email" placeholder="E-mail" required autocomplete="username" aria-label="E-mail"><input type="password" id="senha" placeholder="Senha" required autocomplete="current-password" aria-label="Senha"><p class="bad" id="err"></p><button class="btn p">Entrar</button>${gb}<div class="row">${btn('auth','Esqueci a senha','rec','')}${btn('auth','Criar conta','new','')}</div></form>`)}
-function logout(){if(dirty)push();U=null;S=null;SES=null;if(sb)sb.auth.signOut().catch(()=>{});closeM();page='dash';authView='login';render()}
+function logout(){if(dirty)push();document.title='Controle Financeiro';U=null;S=null;SES=null;if(sb)sb.auth.signOut().catch(()=>{});closeM();page='dash';authView='login';render()}
 
 const ICO={dash:'M3 3h8v8H3zM13 3h8v5h-8zM13 12h8v9h-8zM3 15h8v6H3z',prev:'M3 17l6-6 4 4 8-8M15 7h6v6',alert:'M6 9a6 6 0 0112 0c0 6 2 7 2 7H4s2-1 2-7M10 20h4',rece:'M12 20V6M6 11l6-6 6 6',desp:'M12 4v14M6 13l6 6 6-6',lanc:'M8 6h12M8 12h12M8 18h12M4 6h0M4 12h0M4 18h0',parc:'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',cart:'M3 6h18v12H3zM3 10h18',orc:'M12 3a9 9 0 109 9h-9zM15 3a9 9 0 016 6h-6z',rela:'M6 3h9l4 4v14H6zM9 12h7M9 16h7',impo:'M12 3v12M7 10l5 5 5-5M4 21h16',catg:'M3 3h8l10 10-8 8L3 11zM7.5 7.5h0',pess:'M9 11a4 4 0 100-8 4 4 0 000 8M2 21a7 7 0 0114 0M16 4a4 4 0 010 7M22 21a7 7 0 00-5-6.7'};
 const MENU=[['Visão geral',[['dash','Dashboard'],['prev','Previsão'],['alert','Alertas']]],['Financeiro',[['rece','Receitas'],['desp','Despesas'],['lanc','Lançamentos'],['parc','Parcelamentos'],['cart','Cartões'],['orc','Orçamento e metas']]],['Gestão',[['rela','Relatórios'],['impo','Importação'],['catg','Categorias'],['pess','Conta e lixeira']]]];
@@ -428,7 +428,7 @@ function render(){
   const u=S.users.find(x=>x.id===U.id);if(!u)return logout();U=u;
   const q=document.activeElement&&document.activeElement.id==='q',open=$('nav')?.scrollTop||0,n=alerts().length;
   const title=MENU.flatMap(m=>m[1]).find(p=>p[0]===page)[1];
-  $('#root').innerHTML=`<div id="app"><nav><div class="brand">Controle Financeiro</div>${MENU.map(([g,items])=>`<h4>${g}</h4>${items.map(([k,t])=>`<button type="button" data-a="go" data-id="${k}" class="${k===page?'on':''}"><svg viewBox="0 0 24 24"><path d="${ICO[k]}"/></svg>${t}${k==='alert'&&n?`<span class="badge">${n}</span>`:''}</button>`).join('')}`).join('')}</nav>
+  $('#root').innerHTML=`<div id="app"><nav><div class="brand">${esc(U.nome)} - Controle Financeiro</div>${MENU.map(([g,items])=>`<h4>${g}</h4>${items.map(([k,t])=>`<button type="button" data-a="go" data-id="${k}" class="${k===page?'on':''}"><svg viewBox="0 0 24 24"><path d="${ICO[k]}"/></svg>${t}${k==='alert'&&n?`<span class="badge">${n}</span>`:''}</button>`).join('')}`).join('')}</nav>
   <main><header class="row noprint"><button type="button" class="btn" id="menu" data-a="menu" aria-label="Abrir menu">☰</button><h1>${title}</h1><span class="sp"></span><div class="hm">${btn('prevm','‹','','')}<b style="min-width:80px;text-align:center">${range?'Período':ymName(ym)}</b>${btn('nextm','›','','')}</div><div class="ha">${range?btn('mes','Voltar ao mês','',''):btn('range','Período','','')}${btn('theme','Tema','','')}${btn('logout','Sair','','')}</div></header>
   ${PAGES[page]()}</main></div>`;
   $('nav').scrollTop=open;if(q){const i=$('#q');i.focus();i.setSelectionRange(i.value.length,i.value.length)}}
